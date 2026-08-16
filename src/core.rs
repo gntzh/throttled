@@ -22,6 +22,9 @@ impl Micros {
     pub const fn new(u: u64) -> Self {
         Self(u)
     }
+    pub const fn from_i64(i: i64) -> Self {
+        Self(i as u64)
+    }
     pub const fn get(self) -> u64 {
         self.0
     }
@@ -64,14 +67,20 @@ impl Div for Micros {
         Div::div(self.0, rhs.0)
     }
 }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Quota {
     interval_us: NonZeroU64,
     burst: NonZeroU32,
 }
+
 impl Quota {
     const fn new(interval_us: NonZeroU64, burst: NonZeroU32) -> Self {
         Self { interval_us, burst }
+    }
+    #[must_use]
+    pub const fn with_burst(self, burst: NonZeroU32) -> Self {
+        Self { burst, ..self }
     }
     pub const fn interval(&self) -> Duration {
         Duration::from_micros(self.interval_us.get())
@@ -93,10 +102,6 @@ impl Quota {
     pub const fn per_hour(rate: NonZeroU32) -> Self {
         let interval_us = ONE_HOUR_US.div_ceil(u32_to_u64(rate));
         Self::new(interval_us, ONE_U32)
-    }
-    #[must_use]
-    pub const fn with_burst(self, burst: NonZeroU32) -> Self {
-        Self { burst, ..self }
     }
 }
 
@@ -145,7 +150,7 @@ pub trait Store<K>: Sync {
     fn measure_and_replace<F>(
         &self,
         key: K,
-        f: F,
+        decide: F,
     ) -> impl Future<Output = Result<LimitResult, Self::Error>> + Send
     where
         F: Fn(Micros, Option<Micros>) -> (LimitResult, Option<Micros>) + Send;
