@@ -1,12 +1,17 @@
 use std::borrow::Cow;
 
 #[cfg(feature = "sqlx-postgres")]
-pub mod postgres;
+mod postgres;
 #[cfg(feature = "sqlx-postgres")]
 pub use postgres::SqlxPostgresStore;
 
+#[cfg(feature = "sqlx-mysql")]
+mod mysql;
+#[cfg(feature = "sqlx-mysql")]
+pub use mysql::SqlxMySqlStore;
+
 #[cfg(feature = "sqlx-sqlite")]
-pub mod sqlite;
+mod sqlite;
 #[cfg(feature = "sqlx-sqlite")]
 pub use sqlite::SqlxSqliteStore;
 

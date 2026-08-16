@@ -5,12 +5,12 @@ pub use core::{
 };
 
 #[cfg(feature = "redis")]
-pub mod redis;
+mod redis;
 #[cfg(feature = "redis")]
 pub use redis::RedisRateLimiter;
 
 #[cfg(feature = "memory")]
-pub mod memory;
+mod memory;
 #[cfg(feature = "memory")]
 pub use memory::MemoryStore;
 

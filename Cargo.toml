@@ -7,7 +7,7 @@ edition = "2024"
 memory = ["dep:dashmap"]
 redis = ["dep:redis", "redis/tokio-comp"]
 sqlx-postgres = ["_sqlx", "sqlx/postgres", "sqlx/runtime-tokio"]
-# sqlx-mysql = ["_sqlx"]
+sqlx-mysql = ["_sqlx", "sqlx/mysql", "sqlx/runtime-tokio"]
 sqlx-sqlite = ["_sqlx", "sqlx/sqlite", "sqlx/runtime-tokio"]
 _sqlx = ["dep:sqlx"]
 
@@ -27,7 +27,15 @@ default-features = false
 
 [dev-dependencies]
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+testcontainers = "0.28"
+# Only the integration tests need the RSA auth backend (MySQL 8 default
+# `caching_sha2_password` over a non-TLS test connection).
+sqlx = { version = "0.9", default-features = false, features = ["mysql-rsa"] }
 
 [[test]]
 name = "sqlx-sqlite"
 required-features = ["sqlx-sqlite"]
+
+[[test]]
+name = "sqlx-mysql"
+required-features = ["sqlx-mysql"]
