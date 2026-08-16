@@ -26,7 +26,7 @@ where
     async fn check(&self, key: K, quota: crate::Quota) -> Result<LimitResult, Self::Error> {
         self.check_n(key, quota, NonZero::new(1).expect("one is not zero"))
             .await
-            .expect("0 < burst")
+            .map(|err| err.expect("1 < burst"))
     }
 
     async fn check_n(
@@ -34,12 +34,12 @@ where
         key: K,
         quota: crate::core::Quota,
         n: std::num::NonZeroU32,
-    ) -> Result<Result<LimitResult, Self::Error>, InsufficientCapacity> {
+    ) -> Result<Result<LimitResult, InsufficientCapacity>, Self::Error> {
         let burst = quota.burst();
         let interval_us = quota.interval_us().get();
 
         if n > burst {
-            return Err(InsufficientCapacity(burst.get()));
+            return Ok(Err(InsufficientCapacity(burst.get())));
         }
 
         let mut conn = self.conn.clone();
@@ -54,7 +54,7 @@ where
             {
                 Ok(v) => v,
                 Err(err) => {
-                    return Ok(Err(err));
+                    return Err(err);
                 }
             };
 

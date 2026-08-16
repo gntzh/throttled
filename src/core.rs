@@ -66,10 +66,11 @@ pub enum LimitResult {
 }
 
 impl LimitResult {
-    pub fn is_allowed(&self) -> bool {
+    pub const fn is_allowed(&self) -> bool {
         matches!(self, LimitResult::Allowed { .. })
     }
 }
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InsufficientCapacity(pub u32);
 
@@ -87,5 +88,5 @@ pub trait RateLimiter<K> {
         key: K,
         quota: Quota,
         n: NonZeroU32,
-    ) -> impl Future<Output = Result<Result<LimitResult, Self::Error>, InsufficientCapacity>> + Send;
+    ) -> impl Future<Output = Result<Result<LimitResult, InsufficientCapacity>, Self::Error>> + Send;
 }

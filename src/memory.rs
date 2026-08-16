@@ -117,10 +117,10 @@ where
         key: K,
         quota: crate::core::Quota,
         n: std::num::NonZeroU32,
-    ) -> impl Future<Output = Result<Result<LimitResult, Self::Error>, InsufficientCapacity>> + Send
+    ) -> impl Future<Output = Result<Result<LimitResult, InsufficientCapacity>, Self::Error>> + Send
     {
         let mut limiter = self.inner.entry(key).or_insert_with(Limiter::new);
         let rst = limiter.check_n(quota, n);
-        future::ready(rst.map(Ok))
+        future::ready(Ok(rst))
     }
 }
