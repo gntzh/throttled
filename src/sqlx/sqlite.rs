@@ -16,9 +16,26 @@ fn quoted_table_name(schema: Option<&str>, name: &str) -> String {
 /// (`unixepoch('subsec')`), mirroring the Postgres backend's
 /// `clock_timestamp()`: every process sharing the database agrees on a single
 /// clock, so app-side clock skew cannot distort the limit. This requires
-/// SQLite 3.42+ (the bundled build ships 3.46). SQLite's date functions only
-/// have millisecond resolution, so [`Micros`] values are quantized to whole
-/// milliseconds (the last three digits are always zero).
+/// SQLite 3.42+ (the bundled build ships 3.46).
+///
+/// # Limitation: millisecond clock caps per-key throughput at ~`burst` × 1000 req/s
+///
+/// SQLite's date functions only have millisecond resolution, so [`Micros`]
+/// values are quantized to whole milliseconds (the last three digits are
+/// always zero). GCRA paces requests against a `tat` that advances by the
+/// quota's `interval` — e.g. 200 µs for `Quota::per_second(5000)` — but the
+/// quantized `now` only moves once per millisecond, so at most `burst`
+/// requests can be admitted per millisecond. Sustained throughput per key is
+/// therefore capped at roughly `burst × 1000` requests/second: a
+/// `Quota::per_second(5000)` with the default burst of 1 admits only
+/// ~1000 req/s, not 5000 req/s.
+///
+/// This is a hard throughput cap, not merely timing jitter. To reach the
+/// configured rate `R`, set `burst ≥ R / 1000` (e.g. burst 5 for 5000 req/s);
+/// that restores aggregate throughput, but requests are still admitted in
+/// clumps at millisecond boundaries. If sub-millisecond pacing is required,
+/// pass an app-side high-resolution timestamp into the store's SQL instead of
+/// reading SQLite's own clock.
 pub struct SqlxSqliteStore {
     pool: SqlitePool,
     table: Table,
@@ -61,7 +78,8 @@ where
         // since the Unix epoch with a fractional part, read from SQLite's
         // clock so every process sharing the database sees the same time
         // (same idea as Postgres' `clock_timestamp()`); SQLite only has
-        // millisecond resolution, hence the trailing zeros. The `DO UPDATE`
+        // millisecond resolution, hence the trailing zeros and the per-key
+        // throughput cap described on [`SqlxSqliteStore`]. The `DO UPDATE`
         // assignment is a no-op (mirroring the Postgres backend) that makes
         // `RETURNING` yield the existing row on conflict — `BEGIN IMMEDIATE`
         // is what actually serializes writers here.
