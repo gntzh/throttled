@@ -2,6 +2,13 @@ use std::borrow::Cow;
 
 #[cfg(feature = "sqlx-postgres")]
 pub mod postgres;
+#[cfg(feature = "sqlx-postgres")]
+pub use postgres::SqlxPostgresStore;
+
+#[cfg(feature = "sqlx-sqlite")]
+pub mod sqlite;
+#[cfg(feature = "sqlx-sqlite")]
+pub use sqlite::SqlxSqliteStore;
 
 macro_rules! table {
     ($table:literal) => {
