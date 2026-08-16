@@ -1,20 +1,87 @@
-use std::{convert::Infallible, future, hash::Hash};
+use std::{convert::Infallible, future, hash::Hash, num::NonZeroU32, time::Instant};
 
 use dashmap::DashMap;
-use governor::clock::Clock;
 
-use crate::{InsufficientCapacity, LimitResult, RateLimiter};
+use crate::{InsufficientCapacity, LimitResult, Quota, RateLimiter};
+
+struct Limiter {
+    tat: Instant,
+}
+
+impl Limiter {
+    pub fn new() -> Self {
+        Self {
+            tat: Instant::now(),
+        }
+    }
+
+    pub fn check(&mut self, quota: Quota) -> LimitResult {
+        let increment = quota.interval();
+        let delay_variation_tolerance = quota.burst().get() * quota.interval();
+
+        let now = Instant::now();
+        let new_tat = now.max(self.tat) + increment;
+        let time_to_full = new_tat - now;
+
+        if delay_variation_tolerance < time_to_full {
+            let retry_after = time_to_full - delay_variation_tolerance;
+            let reset_after = self.tat - now;
+
+            LimitResult::Limited {
+                retry_after,
+                reset_after,
+            }
+        } else {
+            let remaining = ((delay_variation_tolerance - time_to_full).as_micros() as u64
+                / quota.interval().as_micros() as u64) as u32;
+            let reset_after = new_tat - now;
+            self.tat = new_tat;
+            LimitResult::Allowed {
+                remaining,
+                reset_after,
+            }
+        }
+    }
+    pub fn check_n(
+        &mut self,
+        quota: Quota,
+        n: NonZeroU32,
+    ) -> Result<LimitResult, InsufficientCapacity> {
+        if n > quota.burst() {
+            return Err(InsufficientCapacity(quota.burst().get()));
+        }
+
+        let increment = n.get() * quota.interval();
+        let delay_variation_tolerance = quota.burst().get() * quota.interval();
+        let now = Instant::now();
+        let new_tat = now.max(self.tat) + increment;
+
+        let time_to_full = new_tat - now;
+
+        let rst = if delay_variation_tolerance < time_to_full {
+            let retry_after = time_to_full - delay_variation_tolerance;
+            let reset_after = self.tat - now;
+
+            LimitResult::Limited {
+                retry_after,
+                reset_after,
+            }
+        } else {
+            let remaining = ((delay_variation_tolerance - time_to_full).as_micros() as u64
+                / quota.interval().as_micros() as u64) as u32;
+            let reset_after = new_tat - now;
+            self.tat = new_tat;
+            LimitResult::Allowed {
+                remaining,
+                reset_after,
+            }
+        };
+        Ok(rst)
+    }
+}
 
 pub struct LocalRateLimiter<K> {
-    inner: DashMap<
-        K,
-        governor::RateLimiter<
-            governor::state::NotKeyed,
-            governor::state::InMemoryState,
-            governor::clock::DefaultClock,
-            governor::middleware::StateInformationMiddleware,
-        >,
-    >,
+    inner: DashMap<K, Limiter>,
 }
 
 impl<K> LocalRateLimiter<K>
@@ -40,34 +107,9 @@ where
         key: K,
         quota: crate::Quota,
     ) -> impl Future<Output = Result<LimitResult, Self::Error>> + Send {
-        let key = self.inner.entry(key);
-        let interval = quota.interval();
-        let burst = quota.burst();
-
-        let limiter = key.or_insert_with(|| {
-            let quota = governor::Quota::with_period(interval)
-                .expect("interval must be non-zero")
-                .allow_burst(burst);
-            governor::RateLimiter::direct(quota).with_middleware()
-        });
-        let rst = match limiter.check() {
-            Ok(state) => {
-                let remaining = state.remaining_burst_capacity();
-                Ok(LimitResult::Allowed {
-                    remaining,
-                    reset_after: (burst.get().saturating_sub(remaining)) * interval,
-                })
-            }
-            Err(not_until) => {
-                let retry_after = not_until.wait_time_from(limiter.clock().now());
-                let reset_after = retry_after + burst.get().saturating_sub(1) * interval;
-                Ok(LimitResult::Limited {
-                    retry_after,
-                    reset_after,
-                })
-            }
-        };
-        future::ready(rst)
+        let mut limiter = self.inner.entry(key).or_insert_with(Limiter::new);
+        let rst = limiter.check(quota);
+        future::ready(Ok(rst))
     }
 
     fn check_n(
@@ -77,36 +119,8 @@ where
         n: std::num::NonZeroU32,
     ) -> impl Future<Output = Result<Result<LimitResult, Self::Error>, InsufficientCapacity>> + Send
     {
-        let key = self.inner.entry(key);
-        let interval = quota.interval();
-        let burst = quota.burst();
-
-        let limiter = key.or_insert_with(|| {
-            let quota = governor::Quota::with_period(interval)
-                .expect("interval must be non-zero")
-                .allow_burst(burst);
-            governor::RateLimiter::direct(quota)
-                .with_middleware::<governor::middleware::StateInformationMiddleware>()
-        });
-        let rst = match limiter.check_n(n) {
-            Err(insufficient_capacity) => Err(InsufficientCapacity(insufficient_capacity.0)),
-            Ok(Ok(state)) => {
-                let remaining = state.remaining_burst_capacity();
-                Ok(Ok(LimitResult::Allowed {
-                    remaining,
-                    reset_after: (burst.get() - remaining) * interval,
-                }))
-            }
-            Ok(Err(not_until)) => {
-                // utils `n` is allowed
-                let retry_after = not_until.wait_time_from(limiter.clock().now());
-                let reset_after = retry_after + burst.get().saturating_sub(n.get()) * interval;
-                Ok(Ok(LimitResult::Limited {
-                    retry_after,
-                    reset_after,
-                }))
-            }
-        };
-        future::ready(rst)
+        let mut limiter = self.inner.entry(key).or_insert_with(Limiter::new);
+        let rst = limiter.check_n(quota, n);
+        future::ready(rst.map(Ok))
     }
 }

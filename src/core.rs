@@ -9,7 +9,7 @@ const ONE_MINUTE_US: NonZeroU64 =
     NonZeroU64::new(60 * 1_000_000).expect("60 * 1_000_000 is not zero");
 const ONE_HOUR_US: NonZeroU64 =
     NonZeroU64::new(60 * 60 * 1_000_000).expect("60 * 60 * 1_000_000 is not zero");
-pub const fn u32_to_u64(u32: NonZeroU32) -> NonZeroU64 {
+const fn u32_to_u64(u32: NonZeroU32) -> NonZeroU64 {
     NonZeroU64::new(u32.get() as u64).expect("NonZeroU32 is not zero")
 }
 
@@ -22,7 +22,7 @@ pub struct Quota {
     burst: NonZeroU32,
 }
 impl Quota {
-    pub const fn new(interval_us: NonZeroU64, burst: NonZeroU32) -> Self {
+    const fn new(interval_us: NonZeroU64, burst: NonZeroU32) -> Self {
         Self { interval_us, burst }
     }
     pub const fn interval(&self) -> Duration {
@@ -63,6 +63,12 @@ pub enum LimitResult {
         retry_after: Duration,
         reset_after: Duration,
     },
+}
+
+impl LimitResult {
+    pub fn is_allowed(&self) -> bool {
+        matches!(self, LimitResult::Allowed { .. })
+    }
 }
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct InsufficientCapacity(pub u32);
