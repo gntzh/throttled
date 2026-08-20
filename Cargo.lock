@@ -883,17 +883,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "gcra-rate-limit"
-version = "0.1.0"
-dependencies = [
- "dashmap",
- "redis",
- "sqlx",
- "testcontainers",
- "tokio",
-]
-
-[[package]]
 name = "generic-array"
 version = "0.14.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2593,6 +2582,17 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn 3.0.3",
+]
+
+[[package]]
+name = "throttled"
+version = "0.1.0"
+dependencies = [
+ "dashmap",
+ "redis",
+ "sqlx",
+ "testcontainers",
+ "tokio",
 ]
 
 [[package]]

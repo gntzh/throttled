@@ -1,8 +1,8 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use gcra_rate_limit::sqlx::SqlxSqliteStore;
-use gcra_rate_limit::{LimitResult, Micros, Quota, RateLimiter, Store, StoreLimiter};
+use throttled::sqlx::SqlxSqliteStore;
+use throttled::{LimitResult, Micros, Quota, RateLimiter, Store, StoreLimiter};
 use sqlx::sqlite::SqlitePoolOptions;
 
 async fn create_pool(url: &str, max_connections: u32) -> sqlx::SqlitePool {

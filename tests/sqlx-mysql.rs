@@ -3,8 +3,8 @@ use std::process::{Command, Stdio};
 use std::sync::OnceLock;
 use std::time::Duration;
 
-use gcra_rate_limit::sqlx::{SqlxMySqlStore, Table};
-use gcra_rate_limit::{LimitResult, Micros, Quota, RateLimiter, Store, StoreLimiter};
+use throttled::sqlx::{SqlxMySqlStore, Table};
+use throttled::{LimitResult, Micros, Quota, RateLimiter, Store, StoreLimiter};
 use sqlx::mysql::{MySqlPool, MySqlPoolOptions};
 use testcontainers::core::{IntoContainerPort, WaitFor};
 use testcontainers::runners::AsyncRunner;
