@@ -2,6 +2,21 @@
 name = "throttled"
 version = "0.1.0"
 edition = "2024"
+rust-version = "1.94.0"
+authors = ["Grant Zhang"]
+license = "MIT OR Apache-2.0"
+description = "Multi-backend rate limiter based on the Generic Cell Rate Algorithm (GCRA)"
+readme = "README.md"
+homepage = "https://github.com/gntzh/throttled"
+repository = "https://github.com/gntzh/throttled"
+keywords = ["rate-limit", "throttle", "gcra", "token-bucket"]
+categories = [
+    "algorithms",
+    "concurrency",
+    "web-programming",
+    "network-programming",
+    "asynchronous",
+]
 
 [features]
 memory = ["dep:dashmap"]
